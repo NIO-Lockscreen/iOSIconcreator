@@ -8,8 +8,8 @@ export type CaptionPosition = 'top' | 'bottom';
 // App Store Connect's accepted pixel sizes for iPhone Duo (portrait; landscape
 // is the same pair swapped). Nothing else is accepted in these slots.
 export const DUO_DISPLAYS: Record<DuoDisplay, { label: string; detail: string; portrait: [number, number] }> = {
-  inner: { label: 'Inner display', detail: 'Unfolded', portrait: [2007, 2853] },
-  outer: { label: 'Outer display', detail: 'Cover', portrait: [1398, 2034] },
+  inner: { label: 'Inner display', detail: 'Open', portrait: [2007, 2853] },
+  outer: { label: 'Outer display', detail: 'Closed', portrait: [1398, 2034] },
 };
 
 export const MAX_SHOTS = 10;

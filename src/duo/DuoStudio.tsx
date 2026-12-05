@@ -23,6 +23,7 @@ import {
   MAX_SHOTS,
   coverScale,
   drawShot,
+  duoCanvasSize,
 } from './duoModel';
 
 // Renders a shot through the same drawShot the exporter uses, scaled down.
@@ -229,7 +230,9 @@ export function DuoStudio({ duo }: { duo: DuoStudioApi }) {
                 label: (
                   <span className="flex flex-col leading-tight">
                     <span>{DUO_DISPLAYS[d].label}</span>
-                    <span className="text-[11px] font-normal opacity-70">{DUO_DISPLAYS[d].detail}</span>
+                    <span className="text-[11px] font-normal opacity-70 whitespace-nowrap">
+                      {DUO_DISPLAYS[d].detail} · {duoCanvasSize(d, orientation).width} × {duoCanvasSize(d, orientation).height}
+                    </span>
                   </span>
                 ),
               }))}
