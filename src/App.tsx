@@ -21,7 +21,7 @@ const getPreviewConfig = (mode: Mode, iphoneSize: IphoneSize = '6.3') => {
     case 'icon':
       return { width: 300, height: 300, radius: '22.5%', title: 'App Store Preview (1024x1024)', exportWidth: 1024, exportHeight: 1024, filename: 'icon.png' };
     case 'splash':
-      return { width: 225, height: 487, radius: '40px', title: 'Splash Screen Preview (1284x2778)', exportWidth: 1284, exportHeight: 2778, filename: 'splash.png' };
+      return { width: 225, height: (225 * 2868) / 1320, radius: '40px', title: 'Splash Screen Preview (1320x2868)', exportWidth: 1320, exportHeight: 2868, filename: 'splash.png' };
     case 'screenshot-iphone': {
       const { width, height } = IPHONE_SIZES[iphoneSize];
       return { width: 225, height: (225 * IPHONE_SIZES['6.3'].height) / IPHONE_SIZES['6.3'].width, radius: '0px', title: `iPhone ${iphoneSize}" Screenshot (${width}x${height})`, exportWidth: width, exportHeight: height, filename: `screenshot_iphone_${iphoneSize}.png` };
@@ -320,7 +320,7 @@ export default function App() {
                   <li><strong>Brand Identity:</strong> Use your logo and primary brand color for a consistent first impression.</li>
                   <li><strong>Simplicity:</strong> Avoid clutter. A clean logo on a solid or gradient background works best.</li>
                   <li><strong>Safe Area:</strong> Keep important content centered to avoid being cut off by different screen sizes.</li>
-                  <li><strong>Resolution:</strong> We export at 1284x2778, which covers the highest resolution iPhone Pro Max models.</li>
+                  <li><strong>Resolution:</strong> We export at 1320x2868, the 6.9" Pro Max size and the largest iPhone screen apart from iPhone Duo.</li>
                 </>
               )}
               {mode === 'screenshot-iphone' && (
