@@ -7,9 +7,10 @@ export type CaptionPosition = 'top' | 'bottom';
 
 // App Store Connect's accepted pixel sizes for iPhone Duo (portrait; landscape
 // is the same pair swapped). Nothing else is accepted in these slots.
+// Listed in the order the phone is used: closed first, then opened.
 export const DUO_DISPLAYS: Record<DuoDisplay, { label: string; detail: string; portrait: [number, number] }> = {
-  inner: { label: 'Inner display', detail: 'Open', portrait: [2007, 2853] },
   outer: { label: 'Outer display', detail: 'Closed', portrait: [1398, 2034] },
+  inner: { label: 'Inner display', detail: 'Open', portrait: [2007, 2853] },
 };
 
 export const MAX_SHOTS = 10;
@@ -169,11 +170,13 @@ interface StudioState {
   sets: Record<DuoDisplay, SetState>;
 }
 
+// Start where the phone starts: closed. The opened phone is held sideways, so
+// the inner set starts in landscape; each set remembers the orientation chosen.
 const initialState = (): StudioState => ({
-  display: 'inner',
+  display: 'outer',
   sets: {
-    inner: { orientation: 'portrait', shots: [emptyShot()], selected: 0 },
     outer: { orientation: 'portrait', shots: [emptyShot()], selected: 0 },
+    inner: { orientation: 'landscape', shots: [emptyShot()], selected: 0 },
   },
 });
 
