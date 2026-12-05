@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, Download, Settings, Smartphone, Image as ImageIcon, Move, Layout, MessageSquare, Camera, Cog, Phone, Mail, Crosshair } from 'lucide-react';
+import { DuoStudio } from './duo/DuoStudio';
+import { useDuoStudio } from './duo/duoModel';
+import { canvasToOpaqueFile, downloadBlob } from './lib/opaquePng';
 
-type Mode = 'icon' | 'splash' | 'screenshot-iphone' | 'screenshot-ipad';
+type Mode = 'icon' | 'splash' | 'screenshot-iphone' | 'screenshot-ipad' | 'duo';
 
 const getPreviewConfig = (mode: Mode) => {
   switch (mode) {
@@ -13,6 +16,9 @@ const getPreviewConfig = (mode: Mode) => {
       return { width: 225, height: 487, radius: '0px', title: 'iPhone 6.5" Screenshot (1284x2778)', exportWidth: 1284, exportHeight: 2778, filename: 'screenshot_iphone.png' };
     case 'screenshot-ipad':
       return { width: 300, height: 400, radius: '0px', title: 'iPad 13" Screenshot (2048x2732)', exportWidth: 2048, exportHeight: 2732, filename: 'screenshot_ipad.png' };
+    case 'duo':
+      // iPhone Duo has its own editor (DuoStudio); this only keeps the shared state valid.
+      return { width: 300, height: 426, radius: '0px', title: 'iPhone Duo', exportWidth: 2007, exportHeight: 2853, filename: 'iphone-duo.png' };
   }
 };
 
@@ -26,6 +32,7 @@ export default function App() {
   const [showCenterGuide, setShowCenterGuide] = useState(false);
   
   const [isDragging, setIsDragging] = useState(false);
+  const duo = useDuoStudio();
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
 
   const previewConfig = getPreviewConfig(mode);
@@ -99,7 +106,7 @@ export default function App() {
     setPos({ x: newX, y: newY });
   };
 
-  const exportIcon = () => {
+  const exportIcon = async () => {
     if (!image) return;
     const canvas = document.createElement('canvas');
     
@@ -122,18 +129,16 @@ export default function App() {
 
     ctx.drawImage(image, drawX, drawY, drawW, drawH);
 
-    // Export
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.download = previewConfig.filename;
-    link.href = dataUrl;
-    link.click();
+    // Export without an alpha channel: App Store Connect rejects icons and
+    // screenshots that have one, and canvas.toDataURL('image/png') always adds it.
+    const { blob, filename } = await canvasToOpaqueFile(canvas, previewConfig.filename.replace(/\.png$/, ''));
+    downloadBlob(blob, filename);
   };
 
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans">
-      <header className="bg-white border-b border-neutral-200 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-6">
+      <header className="bg-white border-b border-neutral-200 px-6 py-4 flex items-center justify-between gap-4 sticky top-0 z-50">
+        <div className="flex items-center gap-6 min-w-0">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-black text-white rounded-xl flex items-center justify-center">
               <Smartphone size={18} />
@@ -141,7 +146,7 @@ export default function App() {
             <h1 className="font-semibold text-lg whitespace-nowrap">iOS Asset Studio</h1>
           </div>
           
-          <div className="flex bg-neutral-100 p-1 rounded-full overflow-x-auto custom-scrollbar">
+          <div className="flex bg-neutral-100 p-1 rounded-full overflow-x-auto custom-scrollbar min-w-0">
             <button 
               onClick={() => setMode('icon')}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${mode === 'icon' ? 'bg-white shadow-sm text-blue-600' : 'text-neutral-500 hover:text-neutral-700'}`}
@@ -166,18 +171,26 @@ export default function App() {
             >
               iPad 13"
             </button>
+            <button 
+              onClick={() => setMode('duo')}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${mode === 'duo' ? 'bg-white shadow-sm text-blue-600' : 'text-neutral-500 hover:text-neutral-700'}`}
+            >
+              iPhone Duo
+            </button>
           </div>
         </div>
         <button 
-          onClick={exportIcon} 
-          disabled={!image} 
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+          onClick={mode === 'duo' ? duo.exportCurrent : exportIcon} 
+          disabled={mode === 'duo' ? !duo.current.image || duo.busy : !image} 
+          title={mode === 'duo' ? 'Export the selected screenshot' : undefined}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full font-medium text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
         >
           <Download size={16} />
           Export
         </button>
       </header>
 
+      {mode === 'duo' ? <DuoStudio duo={duo} /> : (
       <main className="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left: Controls */}
         <div className="lg:col-span-4 space-y-6">
@@ -460,6 +473,7 @@ export default function App() {
           )}
         </div>
       </main>
+      )}
     </div>
   );
 }

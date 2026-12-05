@@ -1,5 +1,5 @@
 {
   "name": "iOS Icon Maker",
-  "description": "Upload, scale, position, and preview images to create perfect iOS app icons. Exports to the standard 1024x1024 format.",
+  "description": "Upload, scale, position, and preview images to create iOS app icons, splash screens and App Store screenshots, including iPhone Duo inner and outer display sets. Exports flattened PNGs without an alpha channel.",
   "requestFramePermissions": []
 }
