@@ -450,8 +450,8 @@ export function DuoStudio({ duo }: { duo: DuoStudioApi }) {
           </h3>
           <ul className="text-xs text-blue-700 space-y-2 list-disc pl-4">
             <li>
-              <strong>Deadline:</strong> optional today, required for submissions from April 2027. Uploading them earns
-              the iPhone Duo badge on your product page.
+              <strong>Deadline:</strong> optional today; from April 2027 required for any app using the iOS 27.1 SDK or
+              later. Uploading them adds a "made for iPhone Duo" badge to your product page.
             </li>
             <li>
               <strong>Don't reuse phone shots:</strong> Duo canvases are about 1 : 1.42, a 6.9" iPhone shot is 1 : 2.17,

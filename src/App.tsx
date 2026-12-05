@@ -5,15 +5,27 @@ import { useDuoStudio } from './duo/duoModel';
 import { canvasToOpaqueFile, downloadBlob } from './lib/opaquePng';
 
 type Mode = 'icon' | 'splash' | 'screenshot-iphone' | 'screenshot-ipad' | 'duo';
+type IphoneSize = '6.3' | '6.9';
 
-const getPreviewConfig = (mode: Mode) => {
+// App Store Connect requires "iPhone with Dynamic Island (medium display)": 6.3".
+// 6.9" (large display) is optional but covers Apple's note that 6.5" shots are
+// required when no 6.9" shots are provided. Both have the same shape (0.460),
+// so one composition (previewed at the 6.3" shape) exports to either.
+const IPHONE_SIZES: Record<IphoneSize, { width: number; height: number; note: string }> = {
+  '6.3': { width: 1206, height: 2622, note: 'Required' },
+  '6.9': { width: 1320, height: 2868, note: 'Recommended' },
+};
+
+const getPreviewConfig = (mode: Mode, iphoneSize: IphoneSize = '6.3') => {
   switch (mode) {
     case 'icon':
       return { width: 300, height: 300, radius: '22.5%', title: 'App Store Preview (1024x1024)', exportWidth: 1024, exportHeight: 1024, filename: 'icon.png' };
     case 'splash':
       return { width: 225, height: 487, radius: '40px', title: 'Splash Screen Preview (1284x2778)', exportWidth: 1284, exportHeight: 2778, filename: 'splash.png' };
-    case 'screenshot-iphone':
-      return { width: 225, height: 487, radius: '0px', title: 'iPhone 6.5" Screenshot (1284x2778)', exportWidth: 1284, exportHeight: 2778, filename: 'screenshot_iphone.png' };
+    case 'screenshot-iphone': {
+      const { width, height } = IPHONE_SIZES[iphoneSize];
+      return { width: 225, height: (225 * IPHONE_SIZES['6.3'].height) / IPHONE_SIZES['6.3'].width, radius: '0px', title: `iPhone ${iphoneSize}" Screenshot (${width}x${height})`, exportWidth: width, exportHeight: height, filename: `screenshot_iphone_${iphoneSize}.png` };
+    }
     case 'screenshot-ipad':
       return { width: 300, height: 400, radius: '0px', title: 'iPad 13" Screenshot (2048x2732)', exportWidth: 2048, exportHeight: 2732, filename: 'screenshot_ipad.png' };
     case 'duo':
@@ -24,6 +36,8 @@ const getPreviewConfig = (mode: Mode) => {
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('icon');
+  const [iphoneSize, setIphoneSize] = useState<IphoneSize>('6.3');
+  const [exporting, setExporting] = useState(false);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [scale, setScale] = useState<number>(1);
@@ -35,7 +49,7 @@ export default function App() {
   const duo = useDuoStudio();
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
 
-  const previewConfig = getPreviewConfig(mode);
+  const previewConfig = getPreviewConfig(mode, iphoneSize);
   const previewSize = { width: previewConfig.width, height: previewConfig.height };
 
   useEffect(() => {
@@ -106,12 +120,12 @@ export default function App() {
     setPos({ x: newX, y: newY });
   };
 
-  const exportIcon = async () => {
+  const exportAs = async (config: ReturnType<typeof getPreviewConfig>) => {
     if (!image) return;
     const canvas = document.createElement('canvas');
     
-    canvas.width = previewConfig.exportWidth;
-    canvas.height = previewConfig.exportHeight;
+    canvas.width = config.exportWidth;
+    canvas.height = config.exportHeight;
     
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -120,10 +134,12 @@ export default function App() {
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Draw image
+    // Draw image. One factor keeps proportions; any sub-pixel difference
+    // between the preview's shape and the export's is split evenly.
     const factor = canvas.width / previewSize.width;
+    const offsetY = (canvas.height - previewSize.height * factor) / 2;
     const drawX = pos.x * factor;
-    const drawY = pos.y * factor;
+    const drawY = pos.y * factor + offsetY;
     const drawW = image.width * scale * factor;
     const drawH = image.height * scale * factor;
 
@@ -131,8 +147,23 @@ export default function App() {
 
     // Export without an alpha channel: App Store Connect rejects icons and
     // screenshots that have one, and canvas.toDataURL('image/png') always adds it.
-    const { blob, filename } = await canvasToOpaqueFile(canvas, previewConfig.filename.replace(/\.png$/, ''));
+    const { blob, filename } = await canvasToOpaqueFile(canvas, config.filename.replace(/\.png$/, ''));
     downloadBlob(blob, filename);
+  };
+
+  const exportIcon = () => exportAs(previewConfig);
+
+  const exportBothIphoneSizes = async () => {
+    if (!image || exporting) return;
+    setExporting(true);
+    try {
+      for (const size of Object.keys(IPHONE_SIZES) as IphoneSize[]) {
+        await exportAs(getPreviewConfig('screenshot-iphone', size));
+        await new Promise((r) => setTimeout(r, 350)); // browsers drop downloads fired back to back
+      }
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -163,7 +194,7 @@ export default function App() {
               onClick={() => setMode('screenshot-iphone')}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${mode === 'screenshot-iphone' ? 'bg-white shadow-sm text-blue-600' : 'text-neutral-500 hover:text-neutral-700'}`}
             >
-              iPhone 6.5"
+              iPhone
             </button>
             <button 
               onClick={() => setMode('screenshot-ipad')}
@@ -296,7 +327,9 @@ export default function App() {
                 <>
                   <li><strong>Focus on value:</strong> Highlight the main feature of your app in the first screenshot.</li>
                   <li><strong>Avoid status bars:</strong> Apple prefers screenshots without status bars, or a clean status bar.</li>
-                  <li><strong>6.5" Display:</strong> The 1284 x 2778 size is required for iPhone Pro Max devices in App Store Connect.</li>
+                  <li><strong>Required size:</strong> App Store Connect needs at least one screenshot for iPhone with Dynamic Island (medium display): 6.3", 1206 x 2622 (1179 x 2556 is also accepted).</li>
+                  <li><strong>Add 6.9" too:</strong> Apple's spec also says 6.5" shots are required when no 6.9" (1320 x 2868) shots are provided. Uploading 6.3" and 6.9" covers both rules, and the two have the same shape, so one composition exports to both.</li>
+                  <li><strong>Scaling:</strong> smaller iPhones get scaled-down versions of what you upload, so you don't need a set per model.</li>
                   <li><strong>Use text:</strong> Unlike the icon, add large, legible text to explain features visually.</li>
                 </>
               )}
@@ -315,9 +348,33 @@ export default function App() {
         <div className="lg:col-span-8 space-y-8">
           {/* Main Large Preview */}
           <div className="bg-white p-8 rounded-3xl shadow-sm border border-neutral-200 flex flex-col items-center justify-center min-h-[500px]">
-            <h2 className="text-lg font-medium text-neutral-800 mb-8">
+            <h2 className={`text-lg font-medium text-neutral-800 ${mode === 'screenshot-iphone' ? 'mb-4' : 'mb-8'}`}>
               {previewConfig.title}
             </h2>
+            {mode === 'screenshot-iphone' && (
+              <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
+                <div role="radiogroup" aria-label="iPhone screenshot size" className="flex bg-neutral-100 p-1 rounded-full">
+                  {(Object.keys(IPHONE_SIZES) as IphoneSize[]).map((size) => (
+                    <button
+                      key={size}
+                      role="radio"
+                      aria-checked={iphoneSize === size}
+                      onClick={() => setIphoneSize(size)}
+                      className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all whitespace-nowrap ${iphoneSize === size ? 'bg-white shadow-sm text-blue-600' : 'text-neutral-500 hover:text-neutral-700'}`}
+                    >
+                      {size}" <span className="font-normal opacity-70">· {IPHONE_SIZES[size].note}</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={exportBothIphoneSizes}
+                  disabled={!image || exporting}
+                  className="px-4 py-2 rounded-full text-sm font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {exporting ? 'Exporting…' : 'Export both sizes'}
+                </button>
+              </div>
+            )}
             
             <div 
               className="relative shadow-2xl bg-white overflow-hidden select-none"
